@@ -1,0 +1,83 @@
+#include "stm32f4xx.h"
+
+// USART2 initialization
+void USART2_init(void)
+{
+// Enable GPIOA and USART2 clocks
+RCC->AHB1ENR |= (1U << 0);
+RCC->APB1ENR |= (1U << 17);
+
+// PA2 and PA3 Alternate Function mode
+GPIOA->MODER &= ~((3U << 4) | (3U << 6));
+GPIOA->MODER |= ((2U << 4) | (2U << 6));
+
+// Set AF7 for USART2
+GPIOA->AFR[0] &= ~((0xFU << 8) | (0xFU << 12));
+GPIOA->AFR[0] |= ((7U << 8) | (7U << 12));
+
+// Baud rate 9600 at 16 MHz
+USART2->BRR = (104U << 4) | 3U;
+
+// Enable transmitter and receiver
+USART2->CR1 = (1U << 3) | (1U << 2);
+
+// Enable USART2
+USART2->CR1 |= (1U << 13);
+}
+
+// Send one character
+void uart_write(uint8_t c)
+{
+while (!(USART2->SR & (1U << 7)))
+{
+}
+
+USART2->DR = c;
+}
+
+// Send a string
+void uart_print(const char *str)
+{
+while (*str)
+{
+uart_write(*str++);
+}
+}
+
+int main(void)
+{
+USART2_init();
+
+// Enable GPIOC clock
+RCC->AHB1ENR |= (1U << 2);
+
+// PC13 input mode
+GPIOC->MODER &= ~(3U << 26);
+
+// Enable internal pull-up
+GPIOC->PUPDR &= ~(3U << 26);
+GPIOC->PUPDR |= (1U << 26);
+
+// Startup message
+uart_print("\r\n[SYSTEM] Milestone 2 USART2 Telemetry Ready.\r\n");
+
+uint32_t prev_state = 1;
+
+while (1)
+{
+    // Read button state
+    uint32_t current_state =
+        (GPIOC->IDR & (1U << 13)) ? 1 : 0;
+
+    // Detect button press
+    if (prev_state == 1 && current_state == 0)
+    {
+        uart_print("EVENT: Button Pressed!\r\n");
+
+        // Simple debounce
+        for (volatile int i = 0; i < 100000; i++);
+    }
+
+    prev_state = current_state;
+}
+}
